@@ -23,6 +23,8 @@ fn clean() -> Clean {
     Clean
 }
 
+const PATCH_COST_IN_PARSES: u32 = 8;
+
 fn parsed(text: &str) -> Value {
     serde_json::from_str(text).expect("snapshot is JSON")
 }
@@ -324,7 +326,7 @@ fn overrides_stay_on_the_thread_that_set_them_under_test() {
 }
 
 #[test]
-fn a_fifty_token_patch_applies_in_under_half_a_millisecond() {
+fn a_fifty_token_patch_costs_a_few_parses_of_its_own_json() {
     let _clean = clean();
     let mut doc = serde_json::Map::new();
     for (index, slot) in TokenSlot::all().take(45).enumerate() {
@@ -342,19 +344,20 @@ fn a_fifty_token_patch_applies_in_under_half_a_millisecond() {
     );
     let text = Value::Object(doc).to_string();
     assert_eq!(apply_json(&text), Ok(50));
-    let mut runs: Vec<Duration> = (0..41)
-        .map(|_| {
-            let started = Instant::now();
-            let applied = apply_json(&text);
-            let took = started.elapsed();
-            assert_eq!(applied, Ok(50));
-            took
-        })
-        .collect();
-    runs.sort_unstable();
-    let median = runs[runs.len() / 2];
+    let mut fastest_parse = Duration::MAX;
+    let mut fastest_patch = Duration::MAX;
+    for _ in 0..41 {
+        let started = Instant::now();
+        let parsed: Value = serde_json::from_str(&text).expect("patch is JSON");
+        fastest_parse = fastest_parse.min(started.elapsed());
+        std::hint::black_box(parsed);
+        let started = Instant::now();
+        let applied = apply_json(&text);
+        fastest_patch = fastest_patch.min(started.elapsed());
+        assert_eq!(applied, Ok(50));
+    }
     assert!(
-        median < Duration::from_micros(500),
-        "a 50-token patch took {median:?}"
+        fastest_patch < fastest_parse * PATCH_COST_IN_PARSES,
+        "a 50-token patch took {fastest_patch:?}, over {PATCH_COST_IN_PARSES} parses of its JSON ({fastest_parse:?} each)"
     );
 }

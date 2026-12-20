@@ -1,0 +1,7 @@
+id: wall-clock-budget-assert
+language: rust
+severity: error
+message: "Don't assert a measured time against a fixed sub-millisecond budget. A loaded CI runner fails it without the code getting slower. Compare against a control measured in the same run, count work, or move the budget to the perf gate."
+rule:
+  kind: macro_invocation
+  regex: '^(debug_)?(prop_)?assert!\s*\(\s*([^,]*[<>]=?\s*(std::time::)?Duration::from_(micros|nanos)\([^)]*\)\s*[,)]|(std::time::)?Duration::from_(micros|nanos)\([^)]*\)\s*[<>])'

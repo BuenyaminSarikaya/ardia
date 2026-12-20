@@ -1,0 +1,13 @@
+id: wall-clock-budget-assert
+valid:
+  - "fn t() { assert!(due <= Instant::now() + Duration::from_nanos(MARK_NS)); }"
+  - "fn t() { assert!(fastest_patch < fastest_parse * PATCH_COST_IN_PARSES); }"
+  - "fn t() { assert!(started.elapsed() < Duration::from_millis(1000)); }"
+  - "fn t() { assert_eq!(spring.settle, Duration::from_micros(500)); }"
+  - "fn t() { let budget = Duration::from_micros(500); }"
+invalid:
+  - "fn t() { assert!(median < Duration::from_micros(500), \"took {median:?}\"); }"
+  - "fn t() { assert!(took <= std::time::Duration::from_micros(250)); }"
+  - "fn t() { assert!(Duration::from_nanos(900) > worst); }"
+  - "fn t() { debug_assert!(p99 < Duration::from_micros(1_000)); }"
+  - "fn t() { prop_assert!(took < Duration::from_micros(80)); }"
