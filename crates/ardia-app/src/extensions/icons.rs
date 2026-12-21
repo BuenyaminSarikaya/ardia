@@ -105,6 +105,17 @@ impl TabActions {
         actions
     }
 
+    fn still_shown(&self, shown: &ShownActionIcons) -> ShownActionIcons {
+        if self.icons.get().is_some() {
+            return self.shown_icons();
+        }
+        Arc::new(
+            self.data_icons()
+                .filter_map(|(id, _)| Some((id.clone(), shown.get(id)?.clone())))
+                .collect(),
+        )
+    }
+
     fn shown_icons(&self) -> ShownActionIcons {
         let icons = self.icons.get();
         Arc::new(
@@ -149,6 +160,7 @@ impl AppCoordinator {
         let mut bridge = self.bridge.lock();
         let runtime = bridge.runtime_mut(tab);
         let actions = Arc::new(TabActions::reuse(states, &runtime.shown_action_icons));
+        runtime.shown_action_icons = actions.still_shown(&runtime.shown_action_icons);
         runtime.action_states = Some(actions.clone());
         drop(bridge);
         self.prepare_action_icons(tab, &actions);
@@ -284,5 +296,14 @@ mod tests {
         ));
         assert!(Arc::ptr_eq(&icon_of(&changed), &next));
         assert!(!Arc::ptr_eq(&icon_of(&changed), &manifest));
+
+        let cleared = TabActions::reuse(ExtensionActionStates::new(), &shown);
+        let remembered = cleared.still_shown(&shown);
+        assert!(remembered.is_empty());
+        let again = TabActions::reuse(states_with(OTHER), &remembered);
+        assert!(Arc::ptr_eq(&icon_of(&again), &manifest));
+
+        let pending = TabActions::reuse(states_with(OTHER), &shown);
+        assert!(Arc::ptr_eq(&pending.still_shown(&shown)["a"].1, &decoded));
     }
 }
