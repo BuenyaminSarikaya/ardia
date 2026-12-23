@@ -6,6 +6,7 @@ use state::omnibox::copied_link::copied_links;
 use state::splits::{PaneDirection, SplitSide};
 use state::windows::{Popover, WindowKind};
 use ui::pages::PageKind;
+use ui::popovers::menu_items::copied_link_message;
 use ui::{HostCommand, PageCommand, UiHost};
 
 use super::CommandTarget;
@@ -310,6 +311,15 @@ impl AppCoordinator {
                     [(listed.display_title().as_str(), listed.url.as_str())],
                     cmd == Command::CopyUrlAsMarkdown,
                 ));
+                if cmd == Command::CopyUrl {
+                    let message = copied_link_message(&listed.url);
+                    if !self.toast_copied_url_of(tab, message.to_owned()) {
+                        let _ = self.dispatch_quietly(Action::PushToast {
+                            window: listed.window_id.clone(),
+                            toast: ui::popovers::toast::copied(message, state::store::now_ms()),
+                        });
+                    }
+                }
                 ran
             }
             Command::CopyDiagnostics => {
