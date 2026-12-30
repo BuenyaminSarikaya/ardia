@@ -1107,30 +1107,44 @@ fn a_dock_click_reaches_the_shell_and_brings_back_a_minimized_browser_window() {
 
 #[test]
 fn copying_a_link_with_no_window_view_says_so() {
-    let h = Harness::new();
-    let window = h.window();
-    let toasts = |h: &Harness| -> Vec<String> {
-        h.state()
-            .window(window.as_str())
-            .unwrap()
-            .chrome
-            .toasts
-            .iter()
-            .map(|toast| toast.message.clone())
-            .collect()
-    };
-    h.open(&window, "https://shop.example/item?utm_source=mail&id=7");
-    h.app.run_command("copyUrlAsMarkdown", None).unwrap();
-    assert!(toasts(&h).is_empty());
-    h.app.run_command("copyUrl", None).unwrap();
-    assert_eq!(toasts(&h), ["Copied a clean link without trackers"]);
+    for (url, copied, message) in [
+        (
+            "https://shop.example/item?utm_source=mail&id=7",
+            "https://shop.example/item?id=7",
+            "Copied a clean link without trackers",
+        ),
+        (
+            "https://shop.example/item?id=8",
+            "https://shop.example/item?id=8",
+            "Copied Current URL",
+        ),
+        ("ardia://history", "ardia://history", "Copied Current URL"),
+    ] {
+        let h = Harness::new();
+        let window = h.window();
+        h.open(&window, url);
+        h.app.run_command("copyUrlAsMarkdown", None).unwrap();
+        assert!(
+            h.state()
+                .window(window.as_str())
+                .unwrap()
+                .chrome
+                .toasts
+                .is_empty()
+        );
+        h.effects();
 
-    h.open(&window, "https://shop.example/item?id=8");
-    h.app.run_command("copyUrl", None).unwrap();
-    assert_eq!(
-        toasts(&h).last().map(String::as_str),
-        Some("Copied Current URL")
-    );
+        h.app.run_command("copyUrl", None).unwrap();
+        let effects = h.effects();
+        assert!(
+            effects.contains(&ShellEffect::Copy(copied.into())),
+            "{url} {effects:?}"
+        );
+        let state = h.state();
+        let toasts = &state.window(window.as_str()).unwrap().chrome.toasts;
+        assert_eq!(toasts.len(), 1, "{url}");
+        assert_eq!(toasts[0].message, message, "{url}");
+    }
 }
 
 #[test]
