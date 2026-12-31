@@ -13,6 +13,7 @@ use state::omnibox::url::{display_url, host_of};
 use state::tabs::Tab;
 use state::{Action, BrowserState, EntryId, Millis, TabId, WindowId};
 
+use crate::look::Palette;
 use crate::msg::Msg;
 use crate::primitives::fade_label::fade_label;
 use crate::primitives::icons::{Icon, icon};
@@ -603,7 +604,7 @@ thread_local! {
 }
 
 pub fn is_open(window: &str) -> bool {
-    OPEN.with(|o| o.borrow().contains_key(window))
+    OPEN.with(|o| o.borrow().contains_key(window)) || super::tab_overview::is_open(window)
 }
 
 #[cfg(test)]
@@ -612,6 +613,7 @@ pub(crate) fn query(window: &str) -> Option<String> {
 }
 
 pub fn close(window: &str) {
+    super::tab_overview::close(window);
     OPEN.with(|o| o.borrow_mut().remove(window));
     virtual_list::forget(&list_key(window));
 }
@@ -626,8 +628,26 @@ fn chosen_msg(row: &Row, window: &WindowId) -> Msg {
     }
 }
 
+pub(super) fn field(p: Palette, cx: &mut Context<BrowserWindowView>) -> Entity<TextInput> {
+    cx.new(|cx| {
+        let mut input = TextInput::new("Search Tabs", cx);
+        input.set_style(
+            InputStyle {
+                text: p.text,
+                placeholder: p.placeholder,
+                caret: p.text,
+                font_size: title_size(),
+                ..InputStyle::default()
+            },
+            cx,
+        );
+        input
+    })
+}
+
 pub fn open(view: &BrowserWindowView, window: &mut Window, cx: &mut Context<BrowserWindowView>) {
     let key = view.window_id.as_str().to_owned();
+    super::tab_overview::close(&key);
     if is_open(&key) {
         if let Some(input) = OPEN.with(|o| o.borrow().get(&key).map(|s| s.input.clone())) {
             focus_input(&input, window, cx);
@@ -644,20 +664,7 @@ pub fn open(view: &BrowserWindowView, window: &mut Window, cx: &mut Context<Brow
     if initial_scroll > 0.0 {
         scroll.set_offset(point(gpui::px(0.0), px(-initial_scroll)));
     }
-    let input = cx.new(|cx| {
-        let mut input = TextInput::new("Search Tabs", cx);
-        input.set_style(
-            InputStyle {
-                text: look.text,
-                placeholder: look.placeholder,
-                caret: look.text,
-                font_size: title_size(),
-                ..InputStyle::default()
-            },
-            cx,
-        );
-        input
-    });
+    let input = field(look, cx);
     let events_key = key.clone();
     cx.subscribe_in(
         &input,

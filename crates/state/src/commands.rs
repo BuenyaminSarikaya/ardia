@@ -108,6 +108,7 @@ string_enum!(Command {
     TidyPins = "tidyPins",
     SortTabs = "sortTabs",
     SearchTabs = "searchTabs",
+    TabOverview = "tabOverview",
     RenameTab = "renameTab",
     ChangeTabIcon = "changeTabIcon",
     ReturnToPinnedUrl = "returnToPinnedUrl",
@@ -688,6 +689,9 @@ pub const COMMANDS: &[CommandSpec] = &[
     spec(Command::SearchTabs, "Search Tabs…")
         .symbol("magnifyingglass")
         .keys(&["⇧⌘A"])
+        .window_off(),
+    spec(Command::TabOverview, "Show All Tabs")
+        .symbol("square.grid.2x2")
         .window_off(),
     spec(Command::RenameTab, "Rename…")
         .bar("Rename Tab")
