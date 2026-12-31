@@ -14,6 +14,7 @@ use crate::coordinator::{AppCoordinator, ShellEffect};
 use crate::menu_bridge::{
     CommandOutcome, IDC_CARET_BROWSING_TOGGLE, IDC_TASK_MANAGER, REPORT_PROBLEM_URL,
 };
+use crate::quote_link::LinkCopy;
 use crate::webkit::page_file::InspectorPanel;
 
 impl AppCoordinator {
@@ -307,18 +308,21 @@ impl AppCoordinator {
                 if listed.url.is_empty() {
                     return Err("the tab has no address".into());
                 }
-                self.copy_text(copied_links(
+                let text = copied_links(
                     [(listed.display_title().as_str(), listed.url.as_str())],
                     cmd == Command::CopyUrlAsMarkdown,
-                ));
+                );
                 if cmd == Command::CopyUrl {
-                    let message = copied_link_message(&listed.url);
-                    if !self.toast_copied_url_of(tab, message.to_owned()) {
-                        let _ = self.dispatch_quietly(Action::PushToast {
-                            window: listed.window_id.clone(),
-                            toast: ui::popovers::toast::copied(message, state::store::now_ms()),
-                        });
-                    }
+                    self.effect(ShellEffect::CopyLink(LinkCopy {
+                        text,
+                        message: copied_link_message(&listed.url),
+                        tab,
+                        url: listed.url.clone(),
+                        window: listed.window_id.clone(),
+                        app: self.weak(),
+                    }));
+                } else {
+                    self.copy_text(text);
                 }
                 ran
             }
