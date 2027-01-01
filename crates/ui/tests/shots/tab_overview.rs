@@ -99,7 +99,8 @@ pub(super) fn shoot_the_tab_overview() {
         id: "tabOverview".into(),
         shortcut: state::shortcuts::Shortcut::parse_glyphs("⇧⌘E"),
     });
-    press_key(&mut shot, "ctrl-shift-e");
+    let mac = state::platform::Platform::current().is_mac();
+    press_key(&mut shot, if mac { "cmd-shift-e" } else { "ctrl-shift-e" });
     assert!(ui::sidebar::tab_overview::is_open(shot.window.as_str()));
     shot.save("tab-overview", 0, 4000);
     press_key(&mut shot, "right");

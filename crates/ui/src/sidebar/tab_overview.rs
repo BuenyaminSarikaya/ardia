@@ -4,6 +4,7 @@ use gpui::{
     AnyElement, Context, Entity, MouseButton, ParentElement, SharedString, Styled, Window, div,
     prelude::*,
 };
+use state::settings::TabSwitcherView;
 use state::splits::MAX_SPLIT_PANES;
 use state::tabs::Tab;
 use state::{BrowserState, TabId};
@@ -11,6 +12,7 @@ use state::{BrowserState, TabId};
 use super::tab_switcher::{MAX_ASKED_CARDS, SHOT_ASPECT, SwitcherColors};
 use super::{search_tabs, tab_switcher};
 use crate::msg::Msg;
+use crate::primitives::a11y::{Accessible, InSet, Role};
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::list::{ListRow, ListRowDensity, divider};
 use crate::primitives::text_input::{InputEvent, TextInput, focus_input};
@@ -218,7 +220,8 @@ fn card(
     colors: &SwitcherColors,
     asked: &std::cell::Cell<usize>,
 ) -> AnyElement {
-    let picture = (asked.get() < MAX_PICTURES && !tab.page.is_asleep())
+    let thumbnails = c.state.settings.tab_switcher_view == TabSwitcherView::Thumbnails;
+    let picture = (thumbnails && asked.get() < MAX_PICTURES && !tab.page.is_asleep())
         .then(|| {
             asked.set(asked.get() + 1);
             c.host.tab_picture(&tab.id)
@@ -232,6 +235,7 @@ fn card(
         .density(ListRowDensity::Card)
         .label(crate::window::chrome::display_title(tab))
         .selected(selected)
+        .a11y_set_item(index)
         .on_click(move |_, window, cx| {
             close(&key);
             emit.send(Msg::SwitchToTab(id.clone()), window, cx);
@@ -287,6 +291,7 @@ pub fn layer(c: &Chrome) -> Option<AnyElement> {
     })?;
     let tabs = listed(c.state, &key, &query);
     let selected = selected.min(tabs.len().saturating_sub(1));
+    with(&key, |open| open.selected = selected);
     let list = list_key(&key);
     let scroll = virtual_list::owned_scroll_handle(list.clone(), &key);
     let height = c.layout.height - 2.0 * EDGE;
@@ -376,6 +381,8 @@ pub fn layer(c: &Chrome) -> Option<AnyElement> {
                     .child(
                         div()
                             .id("tab-overview-grid")
+                            .a11y(Role::List, "Tabs")
+                            .a11y_set_size(tabs.len())
                             .flex_1()
                             .min_h_0()
                             .p(px(PAD))

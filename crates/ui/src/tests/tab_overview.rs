@@ -4,6 +4,7 @@ use state::actions::PageUpdate;
 
 use crate::sidebar::{search_tabs, tab_overview};
 use crate::tests::support::Browser;
+use crate::tests::switcher_extras::{in_atlas, picture};
 
 const COMMAND: &str = "tabOverview";
 
@@ -111,4 +112,52 @@ fn the_overview_and_the_tab_search_replace_each_other(cx: &mut TestAppContext) {
     assert!(browser.bounds(cx, "search-tabs").is_none());
     search_tabs::close(key);
     assert!(!tab_overview::is_open(key), "what closes one closes both");
+}
+
+#[gpui::test]
+fn return_opens_the_card_shown_as_selected_after_the_last_tab_closes(cx: &mut TestAppContext) {
+    let (browser, _) = browser_with_tabs(cx, &["one", "two", "three"]);
+    let key = browser.window.as_str();
+    browser.run(cx, COMMAND);
+    browser.keys(cx, "right right right");
+    let last = tab_overview::listed(&browser.state(), key, "")
+        .pop()
+        .expect("the tab is listed");
+    browser.close_tabs(cx, vec![last]);
+    assert!(shown(&browser, cx));
+    let shown_as_selected = tab_overview::listed(&browser.state(), key, "")
+        .pop()
+        .expect("the tab is listed");
+    browser.keys(cx, "enter");
+    assert!(!shown(&browser, cx));
+    assert_eq!(browser.active(), shown_as_selected);
+}
+
+#[gpui::test]
+fn a_picture_that_comes_late_shows_without_another_redraw(cx: &mut TestAppContext) {
+    let (browser, tabs) = browser_with_tabs(cx, &["one", "two"]);
+    browser.run(cx, COMMAND);
+    assert!(shown(&browser, cx));
+    let late = picture();
+    browser
+        .host
+        .set_tab_picture(&tabs[0], std::sync::Arc::clone(&late));
+    cx.run_until_parked();
+    assert!(in_atlas(&browser, cx, &late));
+}
+
+#[gpui::test]
+fn without_thumbnails_no_picture_is_asked_for(cx: &mut TestAppContext) {
+    let (browser, tabs) = browser_with_tabs(cx, &["one", "two"]);
+    browser.patch(
+        cx,
+        state::settings::SettingsPatch::new().set("tabSwitcherView", "none"),
+    );
+    let drawn = picture();
+    browser
+        .host
+        .set_tab_picture(&tabs[0], std::sync::Arc::clone(&drawn));
+    browser.run(cx, COMMAND);
+    assert!(shown(&browser, cx));
+    assert!(!in_atlas(&browser, cx, &drawn));
 }
