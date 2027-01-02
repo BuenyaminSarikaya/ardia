@@ -231,7 +231,7 @@ fn card(
     let emit = c.emit.clone();
     let id = tab.id.clone();
     let corner = theme::tokens::concentric(theme::tokens::radius::card(), space::M);
-    ListRow::new(SharedString::from(format!("tab-overview:{index}")), c.p)
+    ListRow::new(super::tab_row::row_id("tab-overview", tab.id.as_str()), c.p)
         .density(ListRowDensity::Card)
         .label(crate::window::chrome::display_title(tab))
         .selected(selected)

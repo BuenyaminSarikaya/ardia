@@ -338,6 +338,7 @@ a Windows build needs.
 | `chromium-tab-strip-colors-without-active-tab.patch` | applies | OS-neutral | Gives empty strips a colour provider |
 | `chromium-cef-carryover-mac.patch` | left out (`mac`) | Mac only | Remote Cocoa and Mac key conversion build only on macOS. Bubble placement is the same on Windows either way, and only the Mac host supplies a ResourceBundle delegate to `LoadLocalState` |
 | `chromium-autofill-address-bubble-window.patch` | applies | OS-neutral | Shared; for ArdiaCore's windows and hooks, inert until a Windows ArdiaCore uses them |
+| `chromium-fedcm-sign-in-prompt.patch` | applies | OS-neutral | Shared; companion Browsers' prompts go to the window that shows their tabs' dialogs |
 | `chromium-device-chooser-hook.patch` | applies | OS-neutral | Shared; for ArdiaCore's windows and hooks, inert until a Windows ArdiaCore uses them |
 | `chromium-media-access-hook.patch` | applies | OS-neutral | Shared; for ArdiaCore's windows and hooks, inert until a Windows ArdiaCore uses them |
 | `chromium-cast-dialog-hook.patch` | applies | OS-neutral | Shared; for ArdiaCore's windows and hooks, inert until a Windows ArdiaCore uses them |
@@ -439,7 +440,7 @@ a Windows build needs.
 | `chromium-closed-tabs-file-forgets.patch` | applies | OS-neutral | Shared; the file of closed tabs keeps no older copy after history is removed or cleared |
 | `chromium-hosted-browsers-no-session-service.patch` | applies | OS-neutral | Shared; for ArdiaCore's windows and hooks, inert until a Windows ArdiaCore uses them |
 | `chromium-favicon-peek-without-recovery.patch` | applies | OS-neutral | Shared; the shared layer's `ac_favicons.cc` (compiled on Windows) calls the function it adds |
-| `chromium-auto-pip-global-switch.patch` | applies | OS-neutral | Shared; nothing more |
+| `chromium-auto-pip-global-switch.patch` | applies | OS-neutral | The Windows app reads the same site block before requesting PiP. The shared window manager also checks hidden page requests. |
 | `chromium-linux-auto-pip.patch` | applies (`linux,win`) | OS-neutral | `g_ardia_linux_tab_shown`, `-auto_pip_requested`: null hooks in the auto picture-in-picture helpers; the feature switches it adds in `BasicStartupComplete` stay `IS_LINUX`, so Windows keeps Chrome's own |
 | `chromium-linux-pip-placement.patch` | applies (`linux,win`) | OS-neutral | `PrepareArdiaPictureInPicture` stays `IS_LINUX` (the Linux layer defines it), so Windows compiles stock |
 | `chromium-linux-page-status.patch` | applies (`linux,win`) | OS-neutral | Null hooks for the status URL, hang dialogs and drag end in `BrowserWebContentsDelegate`; inert until the desktop host sets them |
@@ -489,6 +490,7 @@ a Windows build needs.
 | `chromium-linux-page-prompts.patch` | applies (`linux,win`) | OS-neutral | Null hooks for the autofill and password bubbles drawn by the shell; inert until the desktop host sets them |
 | `chromium-linux-navigation-hold-hook.patch` | applies (`linux,win`) | OS-neutral | `g_ardia_linux_navigation_throttles`, widened; `Host::Start` sets it through `ardia::desktop::InstallDesktopNavigationHold` for the content blocker's 10 s ruleset hold |
 | `chromium-linux-autoplay-policy.patch` | left out (`linux`) | OS-neutral | Linux only |
+| `chromium-linux-file-picker-window-size.patch` | left out (`linux`) | OS-neutral | Linux only |
 | `chromium-linux-web-store-uninstall.patch` | applies (`linux,win`) | OS-neutral | `g_ardia_linux_store_uninstall`, widened; null until the host sets it |
 | `chromium-linux-media-player-pip.patch` | applies (`linux,win`) | OS-neutral | The content-side candidates and request calls (`ArdiaLinuxPictureInPictureCandidates`), widened; called only by the host. `linux-hooks.gn` copies `ac_linux_content_hooks.h` |
 | `chromium-linux-shell-above-input.patch` | applies (`linux,win`) | OS-neutral | `g_ardia_linux_shell_passes_point` in `BrowserView::ShouldDescendIntoChildForEventHandling`; null until a BrowserView-hosted shell sets it |
@@ -513,6 +515,7 @@ a Windows build needs.
 | `chromium-linux-wayland-scroll-without-focus.patch` | left out (`linux`) | OS-neutral | Linux only |
 | `chromium-linux-accessibility-check-never-blocks.patch` | left out (`linux`) | OS-neutral | Linux only |
 | `chromium-linux-lost-zygote-report-waits.patch` | left out (`linux`) | OS-neutral | Linux only |
+| `chromium-linux-userns-refusal.patch` | left out (`linux`) | OS-neutral | Linux only |
 | `chromium-linux-wayland-hosted-pointer-lock.patch` | left out (`linux`) | OS-neutral | Linux only |
 | `chromium-blink-page-snapshot.patch` | applies | OS-neutral | Shared; adds `CaptureArdiaPageSnapshot` and `RunArdiaHitProbe` to `blink.mojom.Widget` and `RenderWidgetHost` so Windows compiles the Blink Mojo patch and `ac_cli_mojo_hit_probe.{cc,h}`, while browser-side `ac_cli_mojo_snapshot.{cc,h}` follows `ac_cli_page_reader.cc` (`!is_win`) |
 | `chromium-agent-tab-interceptors.patch` | applies | OS-neutral | Shared; hooks `BrowserWebContentsDelegate` and `WebContentsImpl::RunFileChooser` for `ac_cli_tab_interceptors.cc`, which Windows builds and registers in `ardia/win/main.cc` |
@@ -560,6 +563,7 @@ a Windows build needs.
 | `chromium-restored-form-state-until-restored.patch` | applies | OS-neutral | Shared; a tab reopened and closed again keeps its form values, and a ticked checkbox or chosen radio button survives closing the tab, on Windows as on macOS and Linux |
 | `chromium-webrtc-audio-extension-renumber.patch` | applies | OS-neutral | Shared; a call that gives an audio header extension a new number no longer crashes the page |
 | `chromium-back-to-opener-deferred-activation.patch` | applies | OS-neutral | Shared; `back_to_opener::TabCloseObserver::WebContentsDestroyed` runs the same `TabStripModel` teardown path on Windows (`DesktopHostCore::DeleteClosedTab` -> `DetachAndDeleteWebContentsAt`), so opener activation is deferred there too (#20226) |
+| `chromium-web-request-auth-headers.patch` | applies | OS-neutral | Shared; Windows uses the same Chromium webRequest response-header helpers for authentication challenges without response headers (#20229) |
 
 The plan (`series_win.py`) applies the shared patches marked "applies" in series order, followed by the
 [Windows-only patches](#windows-only-patches) in `series-win`. `test_patch_docs.py` fails when a

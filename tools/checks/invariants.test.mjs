@@ -1110,7 +1110,7 @@ test("macOS chrome moves only with its rendered scene and ready drawable", () =>
   }
   assert.doesNotMatch(body(metal, "draw"), /restore_queues|setContents/, "direct submits must never expose the previous queue");
   assert.doesNotMatch(body(metal, "set_purgeable_volatile"), /restore_queues/, "idle parking must retain the visible IOSurface");
-  assert.match(body(metal, "set_drawable_size"), /if clear_layers && self\.is_apple_gpu \{\s*self\.chrome_surfaces\.drop_spares\(\);\s*\} else if clear_layers \{\s*self\.release_chrome_surfaces\(\);\s*\}\s*self\.set_purgeable_volatile\(\)/);
+  assert.match(body(metal, "set_drawable_size"), /if clear_layers && !self\.is_apple_gpu \{\s*self\.release_chrome_surfaces\(\);\s*\} else \{\s*self\.chrome_surfaces\.drop_spares\(\);\s*\}\s*self\.set_purgeable_volatile\(\)/);
   assert.equal(production(read(metal)).match(/\.restore_queues\(\)/g).length, 1, "only a frame that is ready goes back to the queue");
   assert.equal(production(read(metal)).match(/\.leave_with_the_next_frame\(\)/g)?.length, 1, "only explicit release may leave chrome surfaces, since a settled window can flash the saved queue (#18760)");
   assert.match(body(metal, "release_chrome_surfaces"), /leave_with_the_next_frame\(\);\s*self\.sync_transaction_mode\(\);/, "letting go keeps the current picture until the next frame (#16851)");
@@ -6366,6 +6366,8 @@ test("history changes coalesce before publication and queries decode on workers"
   const changes = block(sync, /fn engine_history_changed\([^{]*\{([\s\S]*?)\n    \}/, "history events");
   assert.doesNotMatch(changes, /dispatch_quietly|\.dispatch\(/);
   assert.match(changes, /\.dispatch_batch\(/);
+  const parser = block(sync, /fn of\(event: &'a ServiceEvent\)[^{]*\{([\s\S]*?)\n    \}/, "history deletion parser");
+  for (const reader of [changes, production(read("crates/app/src/control_events/history.rs"))]) assert.match(reader, /EngineDeletions::of\(event\)/);
   assert.match(sync, /history_worker\(app, move \|\| prepare\(base.as_deref\(\)\)\)/);
   for (const path of rust(app)) {
     const source = production(read(path));
@@ -6391,7 +6393,7 @@ test("history changes coalesce before publication and queries decode on workers"
   assert.match(deletions, /if \(info\.IsAllHistory\(\)\) \{\s*Add\([^;]+Set\("all", true\)/);
   for (const bound of ["since", "before"]) {
     assert.ok(deletions.includes(`Set("${bound}",`), bound);
-    assert.ok(changes.includes(`get("${bound}")`), bound);
+    assert.ok(parser.includes(`change["${bound}"]`), bound);
   }
   assert.match(watcher, /AddRows\(changed,/);
 });
@@ -7693,7 +7695,9 @@ test("a Wayland drag stays with its window until the button is released (#17098)
   const leave = block(client, /wl_pointer::Event::Leave \{ \.\. \} => \{([\s\S]*?)\n            \}/, "the pointer's Leave");
   assert.match(leave, /this\.pointer_left_surface\(\);/, "GNOME 49 and newer send Leave in the middle of a drag, so it can't end the drag by itself");
   assert.doesNotMatch(leave, /pointer_left\(\)/);
-  assert.match(client, /state\.button_pressed = Some\(button\);\s*if let Some\(window\) = &state\.mouse_focused_window \{\s*window\.keep_pointer\(true\);/, "a press takes the pointer over the window's pages");
+  const press = block(client, /this\.settle_before_press\(&window\);([\s\S]*?)window\.handle_input\(input\);/, "the press after settling IME input");
+  assert.match(press, /if !state\s*\.mouse_focused_window\s*\.as_ref\(\)\s*\.is_some_and\(\|focused\| focused\.ptr_eq\(&window\)\)\s*\{\s*return;/, "only the window still under the pointer takes the press");
+  assert.match(press, /state\.button_pressed = Some\(button\);\s*window\.keep_pointer\(true\);/, "a press takes the pointer over the window's pages");
   assert.equal([...client.matchAll(/\.keep_pointer\(false\)/g)].length, 3, "a release, an exit and a fresh Enter each give the pages their input back");
   assert.match(window, /let taken = page_input\.keeps_pointer \|\| native_views\.is_pointer_locked\(\);[\s\S]{0,400}?apply_input_region\([^;]*\.filter\(\|_\| !taken\),?\s*\);/, "a frame drawn during a drag leaves the pages out of the pointer's way");
   assert.match(client, /if state\.held_pointer\.ignores_button\(\s*button_state == wl_pointer::ButtonState::Released\s*&& linux_button_to_gpui\(button\) == state\.button_pressed,\s*\) => \{\}/, "over a page, only the release of the button that drags ends the drag");

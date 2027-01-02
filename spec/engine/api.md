@@ -485,7 +485,7 @@ Status: **Win** exists in the shipping Windows engine (`host.cc` `Host::Call`, `
 | `zoomStep` | `direction` | `{ok}` | `ZoomStep` | Win |
 | `executeJavaScript` | `code` | `{ok}` | `ExecuteJavaScript` (main frame) | Win |
 | `evaluate` | `code` | `{result}`: the JSON text `code` hands to `post('result', json)` (`"null"` for a post that isn't text), run in the main frame's main world and awaited through DevTools `Runtime.evaluate` (a JSON-encoded string: `"42"`, `"\"hi\""`); `null` when the main frame isn't live, DevTools can't attach, the tab goes away, the code throws synchronously before it posts, or the text is over 4 MiB; code that never posts gets no reply until its page's context goes away | `evaluate_js` | Win, Linux |
-| `navigationEntries` | | `{entries}` | `navigation_entries` | Win |
+| `navigationEntries` | | `{entries}` with an integer `id` per entry | `navigation_entries` | Win, Linux |
 | `getSecurityInfo` | | `SecurityInfo` | `security_info` | Win |
 | `showDevTools` | `panel?` | `{ok}` | `ShowDevTools`, `ShowDevToolsPanel` | Win |
 | `openBlockedPopup` | `id, always` | `{ok}` | `OpenBlockedPopup` | Win |
@@ -494,6 +494,13 @@ Status: **Win** exists in the shipping Windows engine (`host.cc` `Host::Call`, `
 | `resolveUnresponsive` | `terminate` | `{ok}` | `ResolveUnresponsive` | Win, Linux |
 | `print`, `runPageCommand`, `mediaCommand`, `clearSiteData`, `pageCookies` | per method | per method | page menu, media keys, site settings | Win |
 | `insertText`, `clickForTest`, `touchForTest`, `reattachLinksForTest`, `mediaSessionActionForTest`, `testClient`, `discardEligibilityForTest`, `moveWindowForTest` | | | tests only | Win |
+
+Each `navigationEntries` item includes Chromium's signed 32-bit history entry `id`. Repeated reads of
+unchanged history return the same IDs, even when entries share a URL and title. Linux also reports
+`index`. Windows and macOS report `committed`. Older engines omit `id`, which Rust reads as `None`.
+
+Use `id` to compare entries within a live tab. Chromium can reassign it when it converts a navigation
+to a reload. It does not identify a document or persist across sessions.
 
 ### New verbs (v2): the Mac's scoped `op` calls
 
@@ -769,7 +776,7 @@ Each event goes on exactly one topic, and each has one source. These names are d
 | `media` | `audible, muted?` | `AudioChanged` |
 | `unresponsive` / `responsive` | | `Unresponsive` / `Responsive` |
 | `focus` | | `FocusGained` |
-| `questionShown` (Chromium is showing an app-modal dialog for the tab, such as its leave or reload question) | | `PageQuestionShown` |
+| `questionShown` (Chromium is asking something over the tab: its leave or reload question, or a box on the page itself, such as `alert`, `confirm` or `prompt`) | | `PageQuestionShown` |
 | `windowClose` | | `TabWillClose`, `TabRemoved` |
 | anything else (`autoplayBlocked`, `command`, `externalApp`, `openWindow`, `pagePress`, …) | | `ServiceEvent { topic: "tab.<name>" }` |
 

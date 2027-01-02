@@ -230,7 +230,7 @@
     "productionLines": 1054
   },
   "crates/app/src/sync_engine/ui_bridge.rs": {
-    "productionLines": 677
+    "productionLines": 644
   },
   "crates/app/src/tab_lifecycle.rs": {
     "productionLines": 1920,
@@ -339,7 +339,7 @@
     "productionLines": 725
   },
   "crates/omnibox/src/calc.rs": {
-    "productionLines": 699
+    "productionLines": 672
   },
   "crates/omnibox/src/host_idn.rs": {
     "productionLines": 852
@@ -616,7 +616,7 @@
     "productionLines": 889
   },
   "crates/ui/src/keybindings/plugins.rs": {
-    "productionLines": 844
+    "productionLines": 842
   },
   "crates/ui/src/little_ardia/mod.rs": {
     "productionLines": 1881,

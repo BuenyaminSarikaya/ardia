@@ -262,7 +262,7 @@ pub fn network_of(number: &str) -> &'static str {
         "amex"
     } else if prefix(4) == 6011 || prefix(2) == 65 || (644..=649).contains(&prefix(3)) {
         "discover"
-    } else if (300..=305).contains(&prefix(3)) || [36, 38, 39].contains(&prefix(2)) {
+    } else if matches!(prefix(3), 300..=305 | 309) || [36, 38, 39].contains(&prefix(2)) {
         "diners"
     } else if (3528..=3589).contains(&prefix(4)) {
         "jcb"
@@ -403,11 +403,12 @@ pub fn same_value(key: &str, a: &str, b: &str) -> bool {
                     .filter(|c| c.is_alphanumeric())
                     .collect::<String>()
                     .to_lowercase()
-                    .chars()
-                    .take(5)
-                    .collect()
             };
-            clean(a) == clean(b)
+            let (a, b) = (clean(a), clean(b));
+            let zip = [&a, &b].iter().all(|code| {
+                matches!(code.len(), 5 | 9) && code.bytes().all(|c| c.is_ascii_digit())
+            });
+            a == b || (zip && a.len() != b.len() && a[..5] == b[..5])
         }
         _ => folded(a) == folded(b),
     }
@@ -696,6 +697,30 @@ mod tests {
     }
 
     #[test]
+    fn every_card_range_ends_where_its_network_does() {
+        for (prefixes, network) in [
+            (&["4"][..], "visa"),
+            (&["51", "55", "2221", "2720"], "mastercard"),
+            (&["34", "37"], "amex"),
+            (&["6011", "644", "649", "65"], "discover"),
+            (&["300", "305", "309", "36", "38", "39"], "diners"),
+            (&["3528", "3589"], "jcb"),
+            (&["62"], "unionpay"),
+            (
+                &[
+                    "50", "56", "2220", "2721", "33", "6010", "6012", "643", "306", "308", "310",
+                    "3527", "3590", "61", "63",
+                ],
+                "card",
+            ),
+        ] {
+            for prefix in prefixes {
+                assert_eq!(network_of(&format!("{prefix:0<16}")), network, "{prefix}");
+            }
+        }
+    }
+
+    #[test]
     fn only_american_phone_numbers_get_the_american_format() {
         for (country, phone, shown) in [
             ("DK", "+45 12 34 56 78", "+45 12 34 56 78"),
@@ -738,6 +763,42 @@ mod tests {
         assert!(same_state("NY", "New York"));
         assert!(same_value("phone", "+1 555 123 4567", "5551234567"));
         assert_eq!(display_phone("5551234567", None), "+1 555-123-4567");
+    }
+
+    #[test]
+    fn postal_codes_differ_by_any_character_but_zip_plus_four_matches_its_zip() {
+        for (a, b) in [
+            ("K1A 0B1", "K1A 0B2"),
+            ("SW1A 1AA", "SW1A 1AB"),
+            ("100-0001", "100-0005"),
+            ("78701-1234", "78701-5678"),
+            ("78701", "78702-1234"),
+        ] {
+            assert!(!same_value("postalCode", a, b), "{a} {b}");
+        }
+        for (a, b) in [
+            ("K1A 0B1", "k1a0b1"),
+            ("78701", "78701-1234"),
+            ("78701-1234", "78701"),
+        ] {
+            assert!(same_value("postalCode", a, b), "{a} {b}");
+        }
+        let saved = vec![json!({
+            "id": "ca1",
+            "street": "100 Queen St",
+            "city": "Ottawa",
+            "postalCode": "K1A 0B1",
+            "country": "CA",
+        })];
+        let corrected = json!({
+            "street": "100 Queen St",
+            "city": "Ottawa",
+            "postalCode": "K1A 0B2",
+            "country": "CA",
+        });
+        let (kind, payload, _) = address_offer(&saved, corrected.as_object().unwrap()).unwrap();
+        assert_eq!(kind, "address");
+        assert_eq!(payload["title"], "Save address?");
     }
 
     #[test]
